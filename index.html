@@ -781,8 +781,8 @@ const STR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wid
 /* ---------- MAPA ---------- */
 let M=null,W=null,NM=null;
 /* podkład: satelita EOX z nazwami, a od przybliżenia 15 (gdzie satelita się rozmywa) plan ulic; przełącznik pamięta wybór */
-const OSM_=(o)=>L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',keepBuffer:4,...o});
-const EOX=(n,e,o)=>L.tileLayer(`https://tiles.maps.eox.at/wmts/1.0.0/${n}_3857/default/g/{z}/{y}/{x}.${e}`,{maxZoom:14,keepBuffer:4,...o});
+const OSM_=(o)=>L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',keepBuffer:4,updateWhenZooming:false,...o});
+const EOX=(n,e,o)=>L.tileLayer(`https://tiles.maps.eox.at/wmts/1.0.0/${n}_3857/default/g/{z}/{y}/{x}.${e}`,{maxZoom:14,keepBuffer:2,updateWhenZooming:false,updateWhenIdle:true,...o});
 const EOXA='<button type="button" class="ak">EOX, Copernicus: źródła mapy</button><span class="ap">EOxCloudless <a href="https://cloudless.eox.at" target="_blank" rel="noopener">https://cloudless.eox.at</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2025), <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a></span>';
 const WAR='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.500 21 8.500 12 13.500 3 8.500zM3.500 13 12 17.700 20.500 13M3.500 17 12 21.500 20.500 17"/></svg>';
 const PODK=[];let bezSat=false;
@@ -791,8 +791,12 @@ function podklad(m,gdzie){const P={m,g:L.layerGroup().addTo(m)};m.attributionCon
 const satel=()=>S.sat!==0&&!bezSat;
 function kladz(P){const s=satel();P.g.clearLayers();P.b.title=s?'Pokaż zwykłą mapę':'Pokaż widok satelitarny';P.b.setAttribute('aria-label',P.b.title);P.m.getContainer().classList.toggle('sat',s);
   if(!s){P.g.addLayer(OSM_());return;}let zle=0;const z=EOX('s2cloudless-2025','jpg',{attribution:EOXA});
-  z.on('tileload',()=>{zle=0;});z.on('tileerror',()=>{if(++zle===8&&satel()&&navigator.onLine!==false){bezSat=true;PODK.forEach(kladz);tost('Satelita nie odpowiada, więc na razie zwykła mapa');}});
-  P.g.addLayer(z);P.g.addLayer(EOX('overlay_bright','png',{}));P.g.addLayer(OSM_({minZoom:14.5}));}
+  const n=EOX('overlay_bright','png',{});
+  /* serwer EOX odmawia przy zbyt wielu pytaniach naraz: kafelek próbuje jeszcze dwa razy, a dopiero potem gra bierze zwykłą mapę */
+  for(const w of[z,n])w.on('tileerror',e=>{const t=e.tile,p=t.proba=(t.proba||0)+1;if(p<3){setTimeout(()=>{if(t.isConnected)t.src=t.src.split('?')[0]+'?p='+p;},p*900+Math.random()*500);return;}
+    if(w===z&&++zle===8&&satel()&&navigator.onLine!==false){bezSat=true;PODK.forEach(kladz);tost('Satelita nie odpowiada, więc na razie zwykła mapa');}});
+  z.on('tileload',()=>{zle=0;});
+  P.g.addLayer(z);P.g.addLayer(n);P.g.addLayer(OSM_({minZoom:14.5}));}
 function pin(c,t){return L.divIcon({className:'pin',iconSize:[0,0],html:`<svg viewBox="0 0 34 44"><path d="M17 43C17 43 32 27 32 16.500A15 15 0 0 0 2 16.500C2 27 17 43 17 43Z" fill="${c}" stroke="#fff" stroke-width="3"/><text x="17" y="23" text-anchor="middle" font-family="Overpass,sans-serif" font-weight="900" font-size="17" fill="#fff">${t||''}</text></svg>`});}
 /* dotknięcie źródeł rozwija pełny podpis (kontrolka mapy nie przepuszcza kliknięć wyżej) */
 document.addEventListener('click',e=>{const b=e.target.closest('.ak');if(b)b.parentNode.closest('.leaflet-control-attribution').classList.toggle('on');},true);
